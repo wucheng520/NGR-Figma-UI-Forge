@@ -210,6 +210,8 @@
     ],
     activePropertyPresetId: "text-center",
     applyPropertiesOnRename: true,
+    namingTranslateExpanded: false,
+    namingWorkspaceMode: "terms",
     templates: [
       {
         id: "tpl-library-pc",
@@ -272,7 +274,8 @@
       addTextControlProperties: false,
       addImageControlProperties: false
     },
-    variantStateLayerVisibilityEnabled: false
+    variantStateLayerVisibilityEnabled: false,
+    variantButtonStructureEnabled: false
   };
   var localTestConfig = {};
   if (localTestConfig.aiSettings) Object.assign(defaultConfig.aiSettings, localTestConfig.aiSettings);
@@ -285,7 +288,8 @@
   var CM_VAR_PROPERTY_KEY = "CMVarPropertyData";
   var CM_TEXT_PROPERTY_KEY = "CMTextPropertyData";
   var CM_IMAGE_PROPERTY_KEY = "CMImagePropertyData";
-  figma.showUI(__html__, { width: 560, height: 720, themeColors: true });
+  var CM_BUTTON_PROPERTY_KEY = "CMButtonPropertyData";
+  figma.showUI(__html__, { width: 420, height: 820, themeColors: true });
   void initialize();
   figma.on("selectionchange", async () => {
     try {
@@ -295,7 +299,7 @@
     }
   });
   figma.ui.onmessage = async (message) => {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     try {
       if (message.type === "SCAN_SELECTION") {
         post({ type: "SELECTION", selection: await getSelectionSummary() });
@@ -383,15 +387,24 @@
         figma.notify(messageText);
         return;
       }
+      if (message.type === "ADD_PROGRAM_CONTROL_TO_SELECTION") {
+        const result = await addProgramControlToCurrentSelection();
+        const messageText = `\u6279\u91CF\u7A0B\u5E8F\u63A7\u5236\u5B8C\u6210\uFF1A\u5DF2\u9009 ${result.total} \u4E2A\u8282\u70B9\uFF0C\u65B0\u589E ${result.added} \u4E2A\uFF0C\u5DF2\u5B58\u5728 ${result.existing} \u4E2A\uFF0C\u5931\u8D25 ${result.failed} \u4E2A`;
+        post({ type: "APPLY_RESULT", message: messageText });
+        figma.notify(messageText);
+        return;
+      }
       if (message.type === "CREATE_VARIANTS") {
         const result = await createVariants(
           (_b = (_a = message.baseMode) != null ? _a : message.mode) != null ? _b : "three",
           (_c = message.styleMode) != null ? _c : "none",
-          (_d = message.applyStateLayerVisibility) != null ? _d : false
+          (_d = message.applyStateLayerVisibility) != null ? _d : false,
+          (_e = message.applyButtonStructure) != null ? _e : false
         );
         const prefix = result.appendedStyle ? "\u5DF2\u8FFD\u52A0 Style\uFF0C\u5E76" : result.convertedFrame ? "\u5DF2\u5C06 Frame \u8F6C\u4E3A Component\uFF0C\u5E76" : "";
         const layerSuffix = result.stateLayerApplied ? `\uFF1B\u72B6\u6001\u5C42\u5339\u914D ${result.stateLayerMatches} \u4E2A\uFF0C\u5207\u6362 ${result.stateLayerChanges} \u6B21` : "";
-        post({ type: "APPLY_RESULT", message: `${prefix}\u5236\u4F5C ${result.count} \u4E2A\u53D8\u4F53\uFF1A${result.name}${layerSuffix}` });
+        const structureSuffix = result.buttonStructureApplied ? `\uFF1B\u6309\u94AE\u7ED3\u6784 ${result.buttonStructures} \u4E2A\uFF0C\u65B0\u589E Content ${result.contentCreated} \u4E2A\u3001\u65B0\u589E HotZone ${result.hotZoneCreated} \u4E2A\uFF0C\u8865\u9F50\u5C5E\u6027 ${result.hotZonePropertiesAdded} \u9879` : "";
+        post({ type: "APPLY_RESULT", message: `${prefix}\u5236\u4F5C ${result.count} \u4E2A\u53D8\u4F53\uFF1A${result.name}${layerSuffix}${structureSuffix}` });
         figma.notify(`${prefix}\u5236\u4F5C ${result.count} \u4E2A\u53D8\u4F53`);
         return;
       }
@@ -420,7 +433,7 @@
     await figma.clientStorage.setAsync(CONFIG_KEY, normalizeConfig(config));
   }
   function normalizeConfig(input) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     if (!input || typeof input !== "object") return defaultConfig;
     const partial = input;
     const aiSettings = (_a = partial.aiSettings) != null ? _a : {};
@@ -450,11 +463,14 @@
       propertyPresets,
       activePropertyPresetId,
       applyPropertiesOnRename: (_e = partial.applyPropertiesOnRename) != null ? _e : true,
+      namingTranslateExpanded: (_f = partial.namingTranslateExpanded) != null ? _f : false,
+      namingWorkspaceMode: partial.namingWorkspaceMode === "preset" ? "preset" : "terms",
       templates: normalizeTemplates(partial.templates),
       aiSettings: normalizedAiSettings,
       translateSettings: normalizedTranslateSettings,
       autoNameFrameSettings: normalizedAutoNameFrameSettings,
-      variantStateLayerVisibilityEnabled: (_f = partial.variantStateLayerVisibilityEnabled) != null ? _f : false
+      variantStateLayerVisibilityEnabled: (_g = partial.variantStateLayerVisibilityEnabled) != null ? _g : false,
+      variantButtonStructureEnabled: (_h = partial.variantButtonStructureEnabled) != null ? _h : false
     };
   }
   function normalizeTemplates(input) {
@@ -657,7 +673,7 @@
     }
     return { renamed, name: baseName };
   }
-  async function createVariants(baseMode, styleMode, applyStateLayerVisibility = false) {
+  async function createVariants(baseMode, styleMode, applyStateLayerVisibility = false, applyButtonStructure = false) {
     var _a;
     await ensureCurrentPageLoaded();
     const selection = Array.from(figma.currentPage.selection);
@@ -676,7 +692,12 @@
         appendedStyle: true,
         stateLayerApplied: false,
         stateLayerMatches: 0,
-        stateLayerChanges: 0
+        stateLayerChanges: 0,
+        buttonStructureApplied: false,
+        buttonStructures: 0,
+        contentCreated: 0,
+        hotZoneCreated: 0,
+        hotZonePropertiesAdded: 0
       };
     }
     const convertedFrame = selected.type === "FRAME";
@@ -694,9 +715,15 @@
     const components = [];
     const clones = [];
     const shouldApplyStateLayers = applyStateLayerVisibility && baseMode !== "style-only";
+    const shouldApplyButtonStructure = applyButtonStructure && baseMode !== "style-only";
     const sourceStateLayerSnapshot = shouldApplyStateLayers ? snapshotStateLayerVisibility(source) : [];
+    const sourceButtonStructureSnapshot = shouldApplyButtonStructure ? snapshotButtonStructure(source) : null;
     let stateLayerMatches = 0;
     let stateLayerChanges = 0;
+    let buttonStructures = 0;
+    let contentCreated = 0;
+    let hotZoneCreated = 0;
+    let hotZonePropertiesAdded = 0;
     try {
       for (let index = 0; index < definitions.length; index += 1) {
         const component = index === 0 ? source : source.clone();
@@ -705,6 +732,13 @@
           clones.push(component);
         }
         component.name = variantComponentName(definitions[index]);
+        if (shouldApplyButtonStructure) {
+          const structureResult = ensureButtonStructure(component, index === 0 ? sourceButtonStructureSnapshot : void 0);
+          buttonStructures += 1;
+          contentCreated += structureResult.contentCreated;
+          hotZoneCreated += structureResult.hotZoneCreated;
+          hotZonePropertiesAdded += structureResult.hotZonePropertiesAdded;
+        }
         if (shouldApplyStateLayers) {
           const layerResult = applyStateLayerVisibilityForDefinition(component, definitions[index]);
           stateLayerMatches += layerResult.matches;
@@ -725,15 +759,164 @@
         appendedStyle: false,
         stateLayerApplied: shouldApplyStateLayers,
         stateLayerMatches,
-        stateLayerChanges
+        stateLayerChanges,
+        buttonStructureApplied: shouldApplyButtonStructure,
+        buttonStructures,
+        contentCreated,
+        hotZoneCreated,
+        hotZonePropertiesAdded
       };
     } catch (error) {
       source.name = originalName;
       restoreStateLayerVisibility(sourceStateLayerSnapshot);
+      if (sourceButtonStructureSnapshot) restoreButtonStructure(source, sourceButtonStructureSnapshot);
       for (const clone of clones) {
         if (!clone.removed) clone.remove();
       }
       throw new Error(`\u5236\u4F5C\u53D8\u4F53\u5931\u8D25\uFF1A${errorMessage(error)}`);
+    }
+  }
+  function normalizedDirectChildName(node) {
+    return node.name.trim().toLowerCase();
+  }
+  function directFrameByName(component, name) {
+    const match = component.children.find((child) => child.type === "FRAME" && normalizedDirectChildName(child) === name);
+    return (match == null ? void 0 : match.type) === "FRAME" ? match : null;
+  }
+  function snapshotButtonFrame(node) {
+    return {
+      node,
+      name: node.name,
+      x: node.x,
+      y: node.y,
+      width: node.width,
+      height: node.height,
+      fills: Array.isArray(node.fills) ? node.fills : [],
+      strokes: Array.isArray(node.strokes) ? node.strokes : [],
+      clipsContent: node.clipsContent,
+      constraints: node.constraints,
+      layoutMode: node.layoutMode,
+      visible: node.visible,
+      opacity: node.opacity,
+      locked: node.locked,
+      pluginData: node.getPluginData(CM_PROPERTY_DATA_KEY)
+    };
+  }
+  function snapshotButtonStructure(component) {
+    const content = directFrameByName(component, "content");
+    const hotZone = directFrameByName(component, "hotzone");
+    return {
+      rootChildren: Array.from(component.children),
+      movedNodes: [],
+      frameSnapshots: [content, hotZone].filter((node) => Boolean(node)).map(snapshotButtonFrame),
+      createdNodes: []
+    };
+  }
+  function rememberMovedNode(snapshot, node) {
+    if (!snapshot || !isChildrenContainer(node.parent)) return;
+    snapshot.movedNodes.push({
+      node,
+      parent: node.parent,
+      index: node.parent.children.indexOf(node),
+      x: node.x,
+      y: node.y
+    });
+  }
+  function normalizeButtonFrame(frame, name, width, height, created) {
+    frame.name = name;
+    frame.x = 0;
+    frame.y = 0;
+    frame.resize(width, height);
+    frame.clipsContent = false;
+    frame.constraints = { horizontal: "STRETCH", vertical: "STRETCH" };
+    frame.visible = true;
+    frame.opacity = 1;
+    frame.locked = false;
+    if (created || name === "HotZone") {
+      frame.layoutMode = "NONE";
+      frame.fills = [];
+      frame.strokes = [];
+    }
+  }
+  function addHotZoneControlProperties(hotZone) {
+    const container = readCMContainerStrict(hotZone);
+    let added = 0;
+    if (!Object.prototype.hasOwnProperty.call(container.PropertyDatas, CM_VAR_PROPERTY_KEY)) {
+      container.PropertyDatas[CM_VAR_PROPERTY_KEY] = {};
+      added += 1;
+    }
+    if (!Object.prototype.hasOwnProperty.call(container.PropertyDatas, CM_BUTTON_PROPERTY_KEY)) {
+      container.PropertyDatas[CM_BUTTON_PROPERTY_KEY] = {};
+      added += 1;
+    }
+    if (added) writeCMContainer(hotZone, container);
+    return added;
+  }
+  function ensureButtonStructure(component, snapshot) {
+    const originalChildren = Array.from(component.children);
+    let content = directFrameByName(component, "content");
+    let hotZone = directFrameByName(component, "hotzone");
+    let contentCreated = 0;
+    let hotZoneCreated = 0;
+    if (!content) {
+      content = figma.createFrame();
+      component.appendChild(content);
+      snapshot == null ? void 0 : snapshot.createdNodes.push(content);
+      contentCreated = 1;
+    }
+    if (!hotZone) {
+      hotZone = figma.createFrame();
+      component.appendChild(hotZone);
+      snapshot == null ? void 0 : snapshot.createdNodes.push(hotZone);
+      hotZoneCreated = 1;
+    }
+    normalizeButtonFrame(content, "Content", component.width, component.height, contentCreated === 1);
+    normalizeButtonFrame(hotZone, "HotZone", component.width, component.height, hotZoneCreated === 1);
+    for (const child of originalChildren) {
+      if (child === content || child === hotZone) continue;
+      rememberMovedNode(snapshot, child);
+      content.appendChild(child);
+    }
+    for (const child of Array.from(hotZone.children)) {
+      rememberMovedNode(snapshot, child);
+      content.appendChild(child);
+    }
+    component.insertChild(0, content);
+    component.appendChild(hotZone);
+    const hotZonePropertiesAdded = addHotZoneControlProperties(hotZone);
+    return { contentCreated, hotZoneCreated, hotZonePropertiesAdded };
+  }
+  function restoreButtonStructure(component, snapshot) {
+    for (const moved of [...snapshot.movedNodes].reverse()) {
+      if (moved.node.removed || moved.parent.removed) continue;
+      moved.parent.insertChild(Math.min(moved.index, moved.parent.children.length), moved.node);
+      moved.node.x = moved.x;
+      moved.node.y = moved.y;
+    }
+    for (const child of snapshot.rootChildren) {
+      if (!child.removed) component.appendChild(child);
+    }
+    snapshot.rootChildren.forEach((child, index) => {
+      if (!child.removed && child.parent === component) component.insertChild(index, child);
+    });
+    for (const frame of snapshot.frameSnapshots) {
+      if (frame.node.removed) continue;
+      frame.node.name = frame.name;
+      frame.node.x = frame.x;
+      frame.node.y = frame.y;
+      frame.node.resize(frame.width, frame.height);
+      frame.node.clipsContent = frame.clipsContent;
+      frame.node.fills = frame.fills;
+      frame.node.strokes = frame.strokes;
+      frame.node.constraints = frame.constraints;
+      frame.node.layoutMode = frame.layoutMode;
+      frame.node.visible = frame.visible;
+      frame.node.opacity = frame.opacity;
+      frame.node.locked = frame.locked;
+      frame.node.setPluginData(CM_PROPERTY_DATA_KEY, frame.pluginData);
+    }
+    for (const created of snapshot.createdNodes) {
+      if (!created.removed) created.remove();
     }
   }
   function stateLayerName(name) {
@@ -1101,6 +1284,19 @@
       return { PropertyDatas: {} };
     }
   }
+  function readCMContainerStrict(node) {
+    const raw = node.getPluginData(CM_PROPERTY_DATA_KEY);
+    if (!raw) return { PropertyDatas: {} };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("\u7A0B\u5E8F\u5C5E\u6027\u5BB9\u5668\u683C\u5F0F\u65E0\u6548");
+    }
+    const propertyDatas = parsed.PropertyDatas;
+    if (!propertyDatas || typeof propertyDatas !== "object" || Array.isArray(propertyDatas)) {
+      throw new Error("\u7A0B\u5E8F\u5C5E\u6027\u5BB9\u5668\u7F3A\u5C11\u6709\u6548\u7684 PropertyDatas");
+    }
+    return parsed;
+  }
   function writeCMContainer(node, container) {
     node.setPluginData(CM_PROPERTY_DATA_KEY, JSON.stringify(container));
   }
@@ -1124,6 +1320,32 @@
   }
   function emptyImageControlPropertyResult() {
     return { total: 0, imageAdded: 0, varAdded: 0, existing: 0, conflicts: 0 };
+  }
+  async function addProgramControlToCurrentSelection() {
+    await ensureCurrentPageLoaded();
+    const selection = Array.from(figma.currentPage.selection);
+    if (!selection.length) {
+      throw new Error("\u8BF7\u5148\u5728 Figma \u753B\u5E03\u4E2D\u9009\u62E9\u4E00\u4E2A\u6216\u591A\u4E2A\u8282\u70B9");
+    }
+    let added = 0;
+    let existing = 0;
+    let failed = 0;
+    for (const node of selection) {
+      try {
+        const container = readCMContainerStrict(node);
+        if (Object.prototype.hasOwnProperty.call(container.PropertyDatas, CM_VAR_PROPERTY_KEY)) {
+          existing += 1;
+          continue;
+        }
+        container.PropertyDatas[CM_VAR_PROPERTY_KEY] = {};
+        writeCMContainer(node, container);
+        added += 1;
+      } catch (e) {
+        failed += 1;
+      }
+    }
+    figma.currentPage.selection = selection;
+    return { total: selection.length, added, existing, failed };
   }
   async function addTextControlPropertiesToCurrentSelection() {
     await ensureCurrentPageLoaded();
