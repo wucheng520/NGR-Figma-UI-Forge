@@ -64,6 +64,34 @@ Style 同名风格切换独立于状态层开关。普通扁平 `Normal` 是共�
 
 **“生成标准按钮结构”每次打开插件默认关闭。** 手动开启后，新建状态变体会将视觉内容收进根层 `Content`，在最上方放置全尺寸透明 `HotZone`。热区使用横纵 Stretch，并写入 `CMVarPropertyData` 和 `CMButtonPropertyData`。仅 Style 和已有变体集追加 Style 时不改变原结构。
 
+## 软件截图
+
+截图取自 v0.1.61 正式包的插件界面，使用默认配置。
+
+### 按钮状态与风格变体
+
+![按钮状态与风格变体](docs/screenshots/variants.webp)
+
+### 节点命名
+
+![节点命名](docs/screenshots/naming.webp)
+
+### 共享属性方案
+
+![共享属性方案](docs/screenshots/shared-properties.webp)
+
+### 组件和画板模板
+
+![组件和画板模板](docs/screenshots/templates.webp)
+
+### 画板整理与程序控制
+
+![画板整理与程序控制](docs/screenshots/tools.webp)
+
+### 插件设置
+
+![插件设置](docs/screenshots/settings.webp)
+
 ## 教程与文档
 
 以下详细文档与视频目前为中文：
