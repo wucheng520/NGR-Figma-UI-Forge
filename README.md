@@ -27,7 +27,7 @@ NGR Figma UI Forge 把节点命名、翻译、共享属性、画板整理、程�
 可使用 [SHA256SUMS.txt](https://github.com/2920496339/NGR-Figma-UI-Forge/releases/download/v0.1.61/SHA256SUMS.txt) 核对 ZIP。v0.1.61 ZIP 的 SHA-256：
 
 ```text
-63a19427c311152ffe54e4ddd1e857ae968790ed4660cfadd27481bd3ce43ecd
+6fbe89e2c0b57dbc74d2723a0970d7d881d0a6f7b4dcc86af6232d319a8e0abc
 ```
 
 ## 核心功能
