@@ -1,5 +1,6 @@
 node_modules/
 system/node_modules/
+website/node_modules/
 .DS_Store
 .plastic/
 .workbuddy/
@@ -9,3 +10,7 @@ dist-local/
 system/dist-local/
 manifest.local.json
 system/manifest.local.json
+
+# 正式版发布快照与打包产物不入库，发布包走 GitHub Releases 附件
+正式版软件/
+*.zip

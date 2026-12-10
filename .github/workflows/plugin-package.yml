@@ -2,7 +2,9 @@ name: Build plugin package
 
 on:
   push:
-    branches: ['codex/release-*']
+    branches: [trunk]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
