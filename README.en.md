@@ -113,9 +113,16 @@ npm.cmd run typecheck
 
 For the v0.1.61 release, all 28 tests and type checking passed on GitHub. The downloaded production bundle passed 16 variant tests and SHA-256 verification. A startup check confirmed that a previously saved enabled setting resets to disabled. That release did not include interactive acceptance testing inside Figma Desktop.
 
+## Branches and contributions
+
+- `main`: the trunk of record, always releasable. Changes land only through a Pull Request.
+- `trunk`: day-to-day development branch; features, fixes, and documentation are committed here first.
+- Flow: develop on `trunk` → open a Pull Request into `main` → merge after review → tag a release and attach the Actions artifact to GitHub Releases.
+- The repository no longer stores release snapshot folders; release packages ship only as GitHub Releases assets.
+
 ## API settings and privacy
 
-Baidu Translate, OpenAI, and Kimi features require network access and the corresponding API configuration in settings. API settings are stored in Figma's plugin storage on the current device. Source and production packages exclude user API keys and local test configuration.
+Baidu Translate, OpenAI, and Kimi features require network access and the corresponding API configuration in settings. API settings are stored in Figma's plugin storage on the current device. Source and production packages exclude user API keys and local test configuration, and the repository stores no usable API credentials — entering them again is required on a new machine.
 
 The production manifest limits network access to domains required by product features; development has a separate network configuration. Review the source and contents of external dictionaries or configuration before importing them.
 
